@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronRight,
-  Eye, FileText, Github, Layers, LogOut, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
+  ArrowDown, ArrowUp, Eye, FileText, Github, Layers, LogOut, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import {
-  categories, emptyQuestion, masteryLabels, normalizeQuestion, parseQuestionFile, recruitmentLabels, sourceUrl, textFields, topicKey,
+  categories, difficultyLabels, emptyQuestion, masteryLabels, normalizeQuestion, parseQuestionFile, recruitmentLabels, sourceUrl, textFields, topicKey,
 } from '../supabase/functions/_shared/question.mjs';
 import { db, downloadQuestionImage, errorText, loadBank, result, updateRow } from './api';
 import { ImageOwner, MarkdownField, MarkdownText, saveImages } from './markdown';
@@ -13,13 +13,22 @@ import { LearningSpace } from './learning';
 import './style.css';
 
 const tabs = { library: '题库', practice: '练习', experiences: '网友经验', roadmaps: '学习路线', drafts: '草稿' };
-const emptyFilters = { company: '', tag: '', category: '', recruitment: '', mastery: '' };
+const emptyFilters = { company: '', tag: '', category: '', recruitment: '', difficulty: '', mastery: '' };
 const topicLink = (route, key) => `#${route}?${new URLSearchParams({ topic: key })}`;
 
 function groupTopics(rows) {
   const groups = new Map();
   const singles = [];
-  for (const row of rows) {
+  const orderedRows = [...rows].sort((a, b) => {
+    const aOrder = a.display_order;
+    const bOrder = b.display_order;
+    if (aOrder != null && bOrder != null && aOrder !== bOrder) return aOrder - bOrder;
+    if (aOrder != null && bOrder == null) return -1;
+    if (aOrder == null && bOrder != null) return 1;
+    const created = (a.created_at || '').localeCompare(b.created_at || '');
+    return created || a.id.localeCompare(b.id);
+  });
+  for (const row of orderedRows) {
     const key = topicKey(row.content);
     if (!key) {
       singles.push(row);
@@ -127,6 +136,7 @@ function Filters({ filters, setFilters, companies, tags }) {
     <SelectFilter name="知识点" value={filters.tag} options={tags.map(value => [value, value])} onChange={change('tag')} />
     <SelectFilter name="类别" value={filters.category} options={Object.entries(categories)} onChange={change('category')} />
     <SelectFilter name="招聘类型" value={filters.recruitment} options={Object.entries(recruitmentLabels)} onChange={change('recruitment')} />
+    <SelectFilter name="难度" value={filters.difficulty} options={Object.entries(difficultyLabels)} onChange={change('difficulty')} />
     <SelectFilter name="掌握状态" value={filters.mastery} options={[['unrated', '未标记'], ...Object.entries(masteryLabels)]} onChange={change('mastery')} />
     {Object.values(filters).some(Boolean) && <button className="button text-button" onClick={() => setFilters(emptyFilters)}>清除筛选</button>}
   </section>;
@@ -135,6 +145,7 @@ function Filters({ filters, setFilters, companies, tags }) {
 function Metadata({ question, mastery }) {
   return <div className="chips">
     <span className="chip category">{categories[question.category]}</span>
+    <span className={`chip difficulty ${question.difficulty || 'unspecified'}`}>难度 · {difficultyLabels[question.difficulty] || difficultyLabels.unspecified}</span>
     {question.company && <span className="chip">{question.company}</span>}
     {question.recruitment !== 'unspecified' && <span className="chip">{recruitmentLabels[question.recruitment]}</span>}
     {question.tags.map(tag => <span className="chip" key={tag}>{tag}</span>)}
@@ -243,6 +254,9 @@ function QuestionFields({ entry, update, staged, pending }) {
     });
   }
   return <>
+    <label>难度<select value={content.difficulty || 'unspecified'} onChange={event => update({ content: { ...content, difficulty: event.target.value } })}>
+      {Object.entries(difficultyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></label>
     <MarkdownField {...markdownField('prompt', 3, '用 Markdown 写题干，或将图片拖到这里', true)} />
     <MarkdownField {...markdownField('answer', 4, '填写参考答案或解题思路')} />
     <div className="tag-editor">
@@ -263,7 +277,7 @@ function QuestionEditor({ initial, draft, multiple, companies, tags, topics, own
     const { topic, category, company, recruitment } = initial;
     return { topic, category, company, recruitment };
   });
-  const [entries, setEntries] = useState([{ id: 0, content: initial, tagInput: '' }]);
+  const [entries, setEntries] = useState([{ id: 0, content: { ...initial, difficulty: initial.difficulty || 'unspecified' }, tagInput: '' }]);
   const [source, setSource] = useState(initial.source);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -448,6 +462,7 @@ function Bank({ ownerId }) {
     && (!filters.company || filters.company === content.company)
     && (!filters.tag || content.tags.includes(filters.tag))
     && (!filters.recruitment || filters.recruitment === content.recruitment)
+    && (!filters.difficulty || filters.difficulty === (content.difficulty || 'unspecified'))
     && (!filters.mastery || filters.mastery === (mastery || 'unrated')));
   const { groups, singles } = groupTopics(filtered);
   const listed = topic ? topic.rows : singles;
@@ -504,9 +519,40 @@ function Bank({ ownerId }) {
   function save(contents) {
     const [content] = contents;
     if (editor.draft) return mutate(() => updateRow('question_drafts', editor.row, { content }), '草稿已保存。');
-    if (editor.row) return mutate(() => updateRow('questions', editor.row, { content }), '题目已更新。');
-    const rows = contents.map(question => ({ content: question }));
+    if (editor.row) {
+      const oldKey = topicKey(editor.row.content);
+      const newKey = topicKey(content);
+      const sameTopic = oldKey === newKey;
+      const currentTopicRows = newKey ? questions.filter(row => topicKey(row.content) === newKey && row.id !== editor.row.id) : [];
+      const displayOrder = sameTopic ? editor.row.display_order : newKey
+        ? Math.max(-1, ...currentTopicRows.map(row => row.display_order ?? -1)) + 1 : null;
+      return mutate(() => updateRow('questions', editor.row, { content, display_order: displayOrder }), '题目已更新。');
+    }
+    let nextOrderByTopic = new Map();
+    for (const question of contents) {
+      const key = topicKey(question);
+      if (!key || nextOrderByTopic.has(key)) continue;
+      const current = questions.filter(row => topicKey(row.content) === key);
+      nextOrderByTopic.set(key, Math.max(-1, ...current.map(row => row.display_order ?? -1)) + 1);
+    }
+    const rows = contents.map(question => {
+      const key = topicKey(question);
+      if (!key) return { content: question };
+      const display_order = nextOrderByTopic.get(key);
+      nextOrderByTopic.set(key, display_order + 1);
+      return { content: question, display_order };
+    });
     return mutate(() => result(db.from('questions').insert(rows)), `已添加 ${rows.length} 道题。`);
+  }
+
+  function moveQuestion(row, step) {
+    if (!topic || busy) return;
+    const current = [...topic.rows];
+    const index = current.findIndex(item => item.id === row.id);
+    const nextIndex = index + step;
+    if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return;
+    [current[index], current[nextIndex]] = [current[nextIndex], current[index]];
+    mutate(() => result(db.rpc('reorder_topic_questions', { question_ids: current.map(item => item.id) })), '题目顺序已保存。').catch(report);
   }
 
   function approve(content) {
@@ -610,9 +656,13 @@ function Bank({ ownerId }) {
             </div>
             <a className="button secondary" href={topicLink('library', group.key)}>打开主题<ChevronRight size={16} /></a>
           </article>)}
-          {listed.map(row => <article className="card question-card" key={row.id}>
+          {listed.map((row, index) => <article className="card question-card" key={row.id}>
           <div className="question-head"><Metadata question={row.content} mastery={row.mastery} />
-            <div className="card-actions"><button className="icon-button" onClick={() => setEditor({ row })} aria-label="编辑题目"><Pencil size={17} /></button>
+            <div className="card-actions">{topic && route === 'library' && <div className="order-actions" aria-label="调整题目顺序">
+                <button className="icon-button" disabled={busy || index === 0} onClick={() => moveQuestion(row, -1)} aria-label="上移题目" title="上移题目"><ArrowUp size={16} /></button>
+                <button className="icon-button" disabled={busy || index === listed.length - 1} onClick={() => moveQuestion(row, 1)} aria-label="下移题目" title="下移题目"><ArrowDown size={16} /></button>
+              </div>}
+              <button className="icon-button" onClick={() => setEditor({ row })} aria-label="编辑题目"><Pencil size={17} /></button>
               <button className="icon-button" onClick={() => setDeletion({ row })} aria-label="删除题目"><Trash2 size={17} /></button></div></div>
           <MarkdownText className="question-prompt">{row.content.prompt}</MarkdownText><QuestionDetails question={row.content} sharedSource={topic?.source} />
         </article>)}</div> : <Empty title={questions.length ? '没有匹配的题目' : '从第一道题开始'}

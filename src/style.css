@@ -106,6 +106,9 @@ input::placeholder, textarea::placeholder { color: #6e7582; }
 .chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 0; border-radius: 20px; font-size: .75rem; font-weight: 610; line-height: 1.25; background: var(--soft); color: #555148; overflow-wrap: anywhere; }
 .chip.category { background: var(--accent-soft); color: var(--accent); }
+.chip.difficulty.easy { background: #e8f7ef; color: #1c633e; }
+.chip.difficulty.medium { background: #fff3db; color: #7a4a00; }
+.chip.difficulty.hard { background: #fff0ed; color: #942b2e; }
 .chip.known { background: #e8f7ef; color: #1c633e; }
 .chip.unsure { background: #fff3db; color: #7a4a00; }
 .chip.unknown { background: #fff0ed; color: #942b2e; }
@@ -141,6 +144,7 @@ input::placeholder, textarea::placeholder { color: #6e7582; }
 .topic-card h3 a { color: var(--ink); }
 .topic-card h3 a:hover { color: var(--accent); }
 .topic-heading h1 { overflow-wrap: anywhere; }
+.order-actions { display: flex; gap: 2px; }
 .topic-source { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; color: var(--muted); font-size: .83rem; }
 .topic-source > span { flex: 0 0 auto; font-weight: 650; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; }

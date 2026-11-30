@@ -1,9 +1,10 @@
 export const categories = { written: '笔试', interview: '面试' };
 export const recruitmentLabels = { campus: '校招', experienced: '社招', unspecified: '未填写' };
 export const masteryLabels = { known: '会', unsure: '模糊', unknown: '不会' };
+export const difficultyLabels = { unspecified: '未标注', easy: '简单', medium: '中等', hard: '困难' };
 
 export const emptyQuestion = {
-  category: 'interview', recruitment: 'unspecified', topic: '',
+  category: 'interview', recruitment: 'unspecified', difficulty: 'unspecified', topic: '',
   prompt: '', answer: '', company: '', source: '', tags: [], notes: '',
 };
 
@@ -30,6 +31,12 @@ export function normalizeQuestion(input) {
     throw new Error('招聘类型应为 campus、experienced 或 unspecified');
   }
   const content = { category: input.category, recruitment };
+
+  const difficulty = input.difficulty ?? 'unspecified';
+  if (typeof difficulty !== 'string' || !Object.hasOwn(difficultyLabels, difficulty)) {
+    throw new Error('难度应为 unspecified、easy、medium 或 hard');
+  }
+  content.difficulty = difficulty;
 
   for (const [field, { label, max }] of Object.entries(textFields)) {
     const value = input[field] ?? '';
