@@ -1,5 +1,5 @@
 export const categories = { written: '笔试', interview: '面试' };
-export const recruitmentLabels = { campus: '校招', experienced: '社招', unspecified: '未填写' };
+export const recruitmentLabels = { campus: '校招', experienced: '社招', internship: '实习', unspecified: '未填写' };
 export const masteryLabels = { known: '会', unsure: '模糊', unknown: '不会' };
 export const difficultyLabels = { unspecified: '未标注', easy: '简单', medium: '中等', hard: '困难' };
 
@@ -28,7 +28,7 @@ export function normalizeQuestion(input) {
   }
   const recruitment = input.recruitment ?? 'unspecified';
   if (typeof recruitment !== 'string' || !Object.hasOwn(recruitmentLabels, recruitment)) {
-    throw new Error('招聘类型应为 campus、experienced 或 unspecified');
+    throw new Error('招聘类型应为 campus、experienced、internship 或 unspecified');
   }
   const content = { category: input.category, recruitment };
 

@@ -6,7 +6,7 @@ import { normalizeQuestion } from "../_shared/question.mjs";
 
 const encoder = new TextEncoder();
 const category = z.enum(["written", "interview"]);
-const recruitment = z.enum(["campus", "experienced", "unspecified"]);
+const recruitment = z.enum(["campus", "experienced", "internship", "unspecified"]);
 const difficulty = z.enum(["unspecified", "easy", "medium", "hard"]);
 const question = z.object({
   category,
