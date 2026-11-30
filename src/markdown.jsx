@@ -17,7 +17,7 @@ const formats = [
   { label: '行内代码', icon: Code, marker: '`' },
 ];
 
-function SavedImage({ name, alt, file }) {
+function SavedImage({ name, alt, file, linked = false }) {
   const ownerId = useContext(ImageOwner);
   const [state, setState] = useState({});
   useEffect(() => {
@@ -39,7 +39,10 @@ function SavedImage({ name, alt, file }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [ownerId, name, file]);
-  if (state.name === name && state.url) return <img src={state.url} alt={alt} loading="lazy" />;
+  if (state.name === name && state.url) {
+    const image = <img src={state.url} alt={alt} loading="lazy" />;
+    return linked ? <a className="markdown-image-link" href={state.url} target="_blank" rel="noreferrer" aria-label={`查看图片：${alt || name}`}>{image}</a> : image;
+  }
   return <span className="markdown-image-status">{state.name === name && state.failed ? '图片暂时无法加载' : '正在加载图片…'}</span>;
 }
 
@@ -52,7 +55,11 @@ function MarkdownImage({ src, alt }) {
 }
 
 const components = {
-  a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
+  a: ({ href, children }) => {
+    const name = questionImageName(href);
+    if (name) return <SavedImage key={name} name={name} alt={typeof children === 'string' ? children : name} linked />;
+    return <a href={href} target="_blank" rel="noreferrer">{children}</a>;
+  },
   img: MarkdownImage,
 };
 
@@ -129,6 +136,14 @@ export function MarkdownField({ id, label, value, onChange, maxLength, rows, req
   }
 
   function handlePaste(event) {
+    const images = [...event.clipboardData.items]
+      .filter(item => item.kind === 'file' && extensions.has(item.type))
+      .map(item => item.getAsFile()).filter(Boolean);
+    if (images.length) {
+      event.preventDefault();
+      insert(images, { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd });
+      return;
+    }
     let text;
     try {
       text = clipboardMarkdown(event.clipboardData);
@@ -149,7 +164,7 @@ export function MarkdownField({ id, label, value, onChange, maxLength, rows, req
     if (!event.repeat) applyFormat(format.marker);
   }
 
-  function insert(files) {
+  function insert(files, selection) {
     const images = [...files];
     if (pending || !images.length) return;
     if (images.some(file => !extensions.has(file.type) || !file.size || file.size > 6 * 1024 * 1024)) {
@@ -160,9 +175,10 @@ export function MarkdownField({ id, label, value, onChange, maxLength, rows, req
       file, name: `${crypto.randomUUID()}.${extensions.get(file.type)}`,
       alt: file.name.replace(/[\[\]\\\r\n]/g, '').slice(0, 100),
     }));
-    const position = preview ? value.length : textarea.current.selectionEnd;
+    const start = preview ? value.length : selection?.start ?? textarea.current.selectionEnd;
+    const end = preview ? value.length : selection?.end ?? start;
     const markup = items.map(({ name, alt }) => `![${alt || '图片'}](${bucket}/${name})`).join('\n\n');
-    const next = `${value.slice(0, position)}\n\n${markup}\n\n${value.slice(position)}`;
+    const next = `${value.slice(0, start)}\n\n${markup}\n\n${value.slice(end)}`;
     if (next.length > maxLength) {
       setError(`${label}超过长度限制，请缩短内容后再插入。`);
       return;

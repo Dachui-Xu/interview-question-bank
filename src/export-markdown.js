@@ -19,6 +19,11 @@ function collectImages(markdown, images) {
     const name = questionImageName(path);
     if (name) images.add(name);
   });
+  visit(tree, ['link', 'linkReference'], node => {
+    const path = node.type === 'link' ? node.url : definitions.get(node.identifier);
+    const name = questionImageName(path);
+    if (name) images.add(name);
+  });
 }
 
 function plainMarkdown(value) {
