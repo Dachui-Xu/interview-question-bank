@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowUp, Eye, FileText, Github, Layers, LogOut, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import {
-  categories, difficultyLabels, emptyQuestion, masteryLabels, normalizeQuestion, parseQuestionFile, recruitmentLabels, sourceUrl, textFields, topicKey,
+  categories, difficultyLabels, emptyQuestion, masteryLabels, normalizeQuestion, parseQuestionFile, programmingLanguageLabels, questionTypeLabels, recruitmentLabels, sourceUrl, textFields, topicKey,
 } from '../supabase/functions/_shared/question.mjs';
 import { db, downloadQuestionImage, errorText, loadBank, result, updateRow } from './api';
 import { ImageOwner, MarkdownField, MarkdownText, saveImages } from './markdown';
@@ -13,7 +13,7 @@ import { LearningSpace } from './learning';
 import './style.css';
 
 const tabs = { library: '题库', practice: '练习', experiences: '网友经验', roadmaps: '学习路线', drafts: '草稿' };
-const emptyFilters = { company: '', tag: '', category: '', recruitment: '', difficulty: '', mastery: '' };
+const emptyFilters = { company: '', tag: '', category: '', recruitment: '', questionType: '', difficulty: '', mastery: '' };
 const topicLink = (route, key) => `#${route}?${new URLSearchParams({ topic: key })}`;
 
 function groupTopics(rows) {
@@ -136,6 +136,7 @@ function Filters({ filters, setFilters, companies, tags }) {
     <SelectFilter name="知识点" value={filters.tag} options={tags.map(value => [value, value])} onChange={change('tag')} />
     <SelectFilter name="类别" value={filters.category} options={Object.entries(categories)} onChange={change('category')} />
     <SelectFilter name="招聘类型" value={filters.recruitment} options={Object.entries(recruitmentLabels)} onChange={change('recruitment')} />
+    <SelectFilter name="题目类型" value={filters.questionType} options={Object.entries(questionTypeLabels).filter(([key]) => key !== 'unspecified')} onChange={change('questionType')} />
     <SelectFilter name="难度" value={filters.difficulty} options={Object.entries(difficultyLabels)} onChange={change('difficulty')} />
     <SelectFilter name="掌握状态" value={filters.mastery} options={[['unrated', '未标记'], ...Object.entries(masteryLabels)]} onChange={change('mastery')} />
     {Object.values(filters).some(Boolean) && <button className="button text-button" onClick={() => setFilters(emptyFilters)}>清除筛选</button>}
@@ -145,6 +146,8 @@ function Filters({ filters, setFilters, companies, tags }) {
 function Metadata({ question, mastery }) {
   return <div className="chips">
     <span className="chip category">{categories[question.category]}</span>
+    {question.question_type && question.question_type !== 'unspecified' && <span className="chip">{questionTypeLabels[question.question_type] || questionTypeLabels.unspecified}</span>}
+    {question.question_type === 'programming' && <span className="chip">{programmingLanguageLabels[question.programming_language] || '语言未标注'}</span>}
     <span className={`chip difficulty ${question.difficulty || 'unspecified'}`}>难度 · {difficultyLabels[question.difficulty] || difficultyLabels.unspecified}</span>
     {question.company && <span className="chip">{question.company}</span>}
     {question.recruitment !== 'unspecified' && <span className="chip">{recruitmentLabels[question.recruitment]}</span>}
@@ -254,6 +257,16 @@ function QuestionFields({ entry, update, staged, pending }) {
     });
   }
   return <>
+    <label>题目类型<select value={content.question_type || 'unspecified'} onChange={event => {
+      const question_type = event.target.value;
+      update({ content: { ...content, question_type, programming_language: question_type === 'programming' ? 'c' : 'unspecified' } });
+    }}>
+      {Object.entries(questionTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></label>
+    {content.question_type === 'programming' && <label>编程语言<select required value={programmingLanguageLabels[content.programming_language] ? content.programming_language : 'c'}
+      onChange={event => update({ content: { ...content, programming_language: event.target.value } })}>
+      {Object.entries(programmingLanguageLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></label>}
     <label>难度<select value={content.difficulty || 'unspecified'} onChange={event => update({ content: { ...content, difficulty: event.target.value } })}>
       {Object.entries(difficultyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
@@ -462,6 +475,7 @@ function Bank({ ownerId }) {
     && (!filters.company || filters.company === content.company)
     && (!filters.tag || content.tags.includes(filters.tag))
     && (!filters.recruitment || filters.recruitment === content.recruitment)
+    && (!filters.questionType || filters.questionType === (content.question_type || 'unspecified'))
     && (!filters.difficulty || filters.difficulty === (content.difficulty || 'unspecified'))
     && (!filters.mastery || filters.mastery === (mastery || 'unrated')));
   const { groups, singles } = groupTopics(filtered);

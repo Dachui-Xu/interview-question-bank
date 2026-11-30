@@ -13,6 +13,8 @@ test('JSON 往返保留主题与招聘类型，并指出无效题号', () => {
   const file = questions => JSON.stringify({ schemaVersion: 1, questions });
   assert.deepEqual(parseQuestionFile(file([question])), [question]);
   assert.equal(parseQuestionFile(file([{ category: 'written', prompt: '旧格式' }]))[0].recruitment, 'unspecified');
+  assert.equal(normalizeQuestion({ ...question, question_type: 'programming', programming_language: 'cpp' }).programming_language, 'cpp');
+  assert.throws(() => normalizeQuestion({ ...question, question_type: 'programming' }), /编程题请选择 C 语言或 C\+\+/);
   assert.equal(normalizeQuestion({ ...question, recruitment: 'internship' }).recruitment, 'internship');
   assert.throws(() => parseQuestionFile(file([question, { ...question, category: ['written'] }])), /第 2 题/);
   assert.throws(() => parseQuestionFile(file([question, { ...question, prompt: ' ' }])), /第 2 题/);
@@ -52,6 +54,8 @@ test('Postgres 隔离题库，限制 MCP 权限，事务审核草稿并检查版
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000000_question_difficulty.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000100_question_order_insert.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000200_recruitment_internship.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261130000300_question_formats.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261130000400_programming_language_required.sql', import.meta.url), 'utf8'));
     const owner = 'e5a35756-b2b2-411f-b49b-98c3d00895fe';
     const other = '3c536022-c785-4735-8898-de26f38fd459';
     await db.query('insert into auth.users(id) values ($1), ($2)', [owner, other]);

@@ -8,10 +8,14 @@ const encoder = new TextEncoder();
 const category = z.enum(["written", "interview"]);
 const recruitment = z.enum(["campus", "experienced", "internship", "unspecified"]);
 const difficulty = z.enum(["unspecified", "easy", "medium", "hard"]);
+const questionType = z.enum(["unspecified", "single_choice", "multiple_choice", "true_false", "programming"]);
+const programmingLanguage = z.enum(["c", "cpp", "unspecified"]);
 const question = z.object({
   category,
   recruitment: recruitment.optional(),
   difficulty: difficulty.optional(),
+  question_type: questionType.optional(),
+  programming_language: programmingLanguage.optional(),
   topic: z.string().max(160).optional(),
   prompt: z.string().max(12000),
   answer: z.string().max(24000).optional(),
@@ -59,25 +63,27 @@ Deno.serve(async (request: Request) => {
   const questions = () => db.from("questions").select("id, content, mastery, version").eq("owner_id", owner);
 
   server.registerTool("list_questions", {
-    description: "查询正式题库。可以按公司、知识点、类别、主题、招聘类型、难度和掌握状态筛选。返回题目摘要和分页位置，读取完整答案请使用 get_question。",
+      description: "查询正式题库。可以按公司、知识点、类别、主题、招聘类型、题目类型、难度和掌握状态筛选。返回题目摘要和分页位置，读取完整答案请使用 get_question。",
     inputSchema: {
       company: z.string().max(120).optional(),
       tag: z.string().max(40).optional(),
       topic: z.string().max(160).optional(),
       category: category.optional(),
       recruitment: recruitment.optional(),
+      question_type: questionType.optional(),
       difficulty: difficulty.optional(),
       mastery: z.enum(["known", "unsure", "unknown", "unrated"]).optional(),
       offset: z.number().int().nonnegative().max(1000000).default(0),
     },
     annotations: { readOnlyHint: true },
-  }, async ({ company, tag, topic, category, recruitment, difficulty, mastery, offset }) => {
+  }, async ({ company, tag, topic, category, recruitment, question_type, difficulty, mastery, offset }) => {
     let query = questions();
     if (company) query = query.eq("content->>company", company);
     if (topic) query = query.eq("content->>topic", topic);
     if (tag) query = query.contains("content", { tags: [tag] });
     if (category) query = query.eq("content->>category", category);
     if (recruitment) query = query.eq("content->>recruitment", recruitment);
+    if (question_type) query = query.eq("content->>question_type", question_type);
     if (difficulty) query = query.eq("content->>difficulty", difficulty);
     if (mastery) query = mastery === "unrated" ? query.is("mastery", null) : query.eq("mastery", mastery);
 
@@ -86,7 +92,9 @@ Deno.serve(async (request: Request) => {
     if (error) return failure("暂时无法查询题库");
     return reply({
       questions: data.slice(0, limit).map(({ id, content, mastery, version }) => ({
-        id, mastery, version, category: content.category, recruitment: content.recruitment, difficulty: content.difficulty ?? "unspecified",
+        id, mastery, version, category: content.category, recruitment: content.recruitment,
+        question_type: content.question_type ?? "unspecified", programming_language: content.programming_language ?? "unspecified",
+        difficulty: content.difficulty ?? "unspecified",
         company: content.company, topic: content.topic, tags: content.tags, prompt: content.prompt.slice(0, 600),
       })),
       nextOffset: data.length > limit ? offset + limit : null,

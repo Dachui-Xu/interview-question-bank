@@ -2,9 +2,14 @@ export const categories = { written: '笔试', interview: '面试' };
 export const recruitmentLabels = { campus: '校招', experienced: '社招', internship: '实习', unspecified: '未填写' };
 export const masteryLabels = { known: '会', unsure: '模糊', unknown: '不会' };
 export const difficultyLabels = { unspecified: '未标注', easy: '简单', medium: '中等', hard: '困难' };
+export const questionTypeLabels = {
+  unspecified: '未指定', single_choice: '单选', multiple_choice: '多选', true_false: '判断', programming: '编程题',
+};
+export const programmingLanguageLabels = { c: 'C 语言', cpp: 'C++' };
 
 export const emptyQuestion = {
-  category: 'interview', recruitment: 'unspecified', difficulty: 'unspecified', topic: '',
+  category: 'interview', recruitment: 'unspecified', difficulty: 'unspecified',
+  question_type: 'unspecified', programming_language: 'unspecified', topic: '',
   prompt: '', answer: '', company: '', source: '', tags: [], notes: '',
 };
 
@@ -37,6 +42,21 @@ export function normalizeQuestion(input) {
     throw new Error('难度应为 unspecified、easy、medium 或 hard');
   }
   content.difficulty = difficulty;
+
+  const questionType = input.question_type ?? 'unspecified';
+  if (typeof questionType !== 'string' || !Object.hasOwn(questionTypeLabels, questionType)) {
+    throw new Error('题目类型无效');
+  }
+  const programmingLanguage = input.programming_language ?? 'unspecified';
+  if (questionType === 'programming') {
+    if (typeof programmingLanguage !== 'string' || !Object.hasOwn(programmingLanguageLabels, programmingLanguage)) {
+      throw new Error('编程题请选择 C 语言或 C++');
+    }
+  } else if (programmingLanguage !== 'unspecified') {
+    throw new Error('只有编程题可以设置编程语言');
+  }
+  content.question_type = questionType;
+  content.programming_language = programmingLanguage;
 
   for (const [field, { label, max }] of Object.entries(textFields)) {
     const value = input[field] ?? '';
