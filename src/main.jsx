@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronRight,
-  ArrowDown, ArrowUp, Eye, FileText, Github, Layers, LogOut, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
+  ArrowDown, ArrowUp, ArrowUpToLine, Eye, FileText, Github, Layers, List, LogOut, Pencil, Plus, RefreshCw, Sparkles, Trash2, Upload, X,
 } from 'lucide-react';
 import {
   categories, difficultyLabels, emptyQuestion, masteryLabels, normalizeQuestion, parseQuestionFile, programmingLanguageLabels, questionTypeLabels, recruitmentLabels, sourceUrl, textFields, topicKey,
@@ -440,6 +440,7 @@ function Bank({ ownerId }) {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [showTop, setShowTop] = useState(false);
   const importInput = useRef(null);
   const loadingVersion = useRef(0);
 
@@ -462,6 +463,17 @@ function Bank({ ownerId }) {
     refresh();
     return () => { removeEventListener('hashchange', onHash); loadingVersion.current++; };
   }, []);
+
+  useEffect(() => {
+    const update = () => setShowTop(window.scrollY > 420);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
+  function scrollToQuestion(id) {
+    document.getElementById(`question-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   const { questions, drafts } = bank;
   const [companies, tags] = useMemo(() => [
@@ -661,7 +673,12 @@ function Bank({ ownerId }) {
           <div className="card-actions"><button className="icon-button" onClick={() => setDeletion({ row, draft: true })} aria-label="丢弃草稿"><Trash2 size={17} /></button>
             <button className="button secondary" onClick={() => setEditor({ row, draft: true })}>审核<ChevronRight size={16} /></button></div>
         </article>)}</div> : <Empty title="暂时没有草稿" detail="从 Codex 提交题目，或导入 JSON 后，草稿会出现在这里。" />)
-        : (listed.length || (!topic && groups.size) ? <div className="card-list">
+        : (listed.length || (!topic && groups.size) ? <div className={topic ? 'topic-content-layout' : 'card-list'}>
+          {topic && route === 'library' && <nav className="question-index" aria-label="主题题目目录">
+            <div className="question-index-head"><List size={16} /><strong>题目目录</strong><span>{topic.rows.length}</span></div>
+            <ol>{topic.rows.map((row, index) => <li key={row.id}><button onClick={() => scrollToQuestion(row.id)} title={row.content.prompt}>{index + 1}. {row.content.prompt}</button></li>)}</ol>
+          </nav>}
+          <div className="card-list">
           {!topic && [...groups.values()].map(group => <article className="card topic-card" key={group.key}>
             <span className="tile-icon"><Layers size={21} /></span>
             <div className="draft-copy"><span className="eyebrow">主题 · {group.rows.length} 题</span>
@@ -670,7 +687,7 @@ function Bank({ ownerId }) {
             </div>
             <a className="button secondary" href={topicLink('library', group.key)}>打开主题<ChevronRight size={16} /></a>
           </article>)}
-          {listed.map((row, index) => <article className="card question-card" key={row.id}>
+          {listed.map((row, index) => <article className="card question-card" id={`question-${row.id}`} key={row.id}>
           <div className="question-head"><Metadata question={row.content} mastery={row.mastery} />
             <div className="card-actions">{topic && route === 'library' && <div className="order-actions" aria-label="调整题目顺序">
                 <button className="icon-button" disabled={busy || index === 0} onClick={() => moveQuestion(row, -1)} aria-label="上移题目" title="上移题目"><ArrowUp size={16} /></button>
@@ -679,7 +696,7 @@ function Bank({ ownerId }) {
               <button className="icon-button" onClick={() => setEditor({ row })} aria-label="编辑题目"><Pencil size={17} /></button>
               <button className="icon-button" onClick={() => setDeletion({ row })} aria-label="删除题目"><Trash2 size={17} /></button></div></div>
           <MarkdownText className="question-prompt">{row.content.prompt}</MarkdownText><QuestionDetails question={row.content} sharedSource={topic?.source} />
-        </article>)}</div> : <Empty title={questions.length ? '没有匹配的题目' : '从第一道题开始'}
+        </article>)}</div></div> : <Empty title={questions.length ? '没有匹配的题目' : '从第一道题开始'}
           detail={questions.length ? '换个公司、知识点或掌握状态试试。' : '录入题干和参考答案，之后可以随时回来练习。'}
           action={!questions.length ? newButton : null} />)}
     </main>
@@ -687,6 +704,8 @@ function Bank({ ownerId }) {
       companies={companies} tags={tags} topics={topics} ownerId={ownerId} onClose={() => setEditor(null)} onSave={save} onApprove={approve} />}
     {deletion && <Confirm busy={busy} title={deletion.draft ? '丢弃这条草稿？' : '删除这道题？'}
       detail={deletion.draft ? '草稿会从待审核列表移除。' : '题目及其掌握状态将被删除。'} onCancel={() => setDeletion(null)} onConfirm={remove} />}
+    {showTop && <button className="back-to-top" aria-label="回到页面顶部" title="回到顶部"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><ArrowUpToLine size={19} /><span>回到顶部</span></button>}
   </>;
 }
 

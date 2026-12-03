@@ -146,6 +146,18 @@ input::placeholder, textarea::placeholder { color: #6e7582; }
 .topic-card h3 a:hover { color: var(--accent); }
 .topic-heading h1 { overflow-wrap: anywhere; }
 .order-actions { display: flex; gap: 2px; }
+.topic-content-layout { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 18px; align-items: start; }
+.question-index { position: sticky; top: 18px; max-height: min(58vh, 540px); overflow: auto; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.question-index-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--muted); font-size: .88rem; }
+.question-index-head strong { color: var(--ink); }
+.question-index-head span { margin-left: auto; font-size: .78rem; }
+.question-index ol { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.question-index button { width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; font-size: .82rem; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.question-index button:hover { background: var(--soft); color: var(--accent); }
+.topic-content-layout .card-list { min-width: 0; }
+.question-card[id] { scroll-margin-top: 18px; }
+.back-to-top { position: fixed; z-index: 5; right: max(20px, calc((100vw - 1120px) / 2)); bottom: 24px; display: inline-flex; align-items: center; gap: 7px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); cursor: pointer; }
+.back-to-top:hover { color: var(--accent); border-color: #aabdaa; }
 .topic-source { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; color: var(--muted); font-size: .83rem; }
 .topic-source > span { flex: 0 0 auto; font-weight: 650; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; }
@@ -195,6 +207,8 @@ dialog::backdrop { background: #18243959; backdrop-filter: blur(3px); }
 .confirm p { color: var(--muted); margin: 12px 0 20px; line-height: 1.55; }
 
 @media (max-width: 760px) {
+  .topic-content-layout { grid-template-columns: 1fr; }
+  .question-index { position: static; max-height: 180px; }
   .page { width: calc(100% - 32px); }
   .entry-layout { grid-template-columns: 1fr; margin-top: 18px; }
   .entry-story { min-height: 325px; }
