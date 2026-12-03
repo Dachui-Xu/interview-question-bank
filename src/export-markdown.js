@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
-import { categories, recruitmentLabels } from '../supabase/functions/_shared/question.mjs';
+import { categories, difficultyLabels, programmingLanguageLabels, questionTypeLabels, recruitmentLabels } from '../supabase/functions/_shared/question.mjs';
 import { questionImageBucket, questionImageName } from './question-images.js';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -51,11 +51,19 @@ export async function createMarkdownExport({ rows, topic, downloadImage }) {
       ['公司', content.company],
       ['类别', categories[content.category]],
       ['招聘类型', recruitmentLabels[content.recruitment]],
+      ['题目类型', content.question_type && content.question_type !== 'unspecified' ? questionTypeLabels[content.question_type] : ''],
+      ['编程语言', content.programming_language !== 'unspecified' ? programmingLanguageLabels[content.programming_language] : ''],
+      ['难度', content.difficulty !== 'unspecified' ? difficultyLabels[content.difficulty] : ''],
       ['知识点', content.tags?.join('、')],
     ];
     parts.push(`## 第 ${index + 1} 题`, fields.filter(([, value]) => value)
       .map(([label, value]) => `- **${label}** ${plainMarkdown(value)}`).join('\n'));
     addSection('### 题干', content.prompt);
+    if (content.choices?.length) {
+      addSection('### 选项', content.choices.map((choice, option) => `- ${String.fromCharCode(65 + option)}. ${choice}`).join('\n'));
+      const correct = (content.correct_answers ?? []).map(option => String.fromCharCode(65 + option));
+      if (correct.length) addSection('### 正确选项', correct.join('、'));
+    }
     addSection('### 参考答案', content.answer);
     addSection('### 补充说明', content.notes);
     if (content.source !== topic?.source) addSection('### 来源', content.source);

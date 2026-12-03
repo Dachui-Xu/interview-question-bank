@@ -16,6 +16,8 @@ const question = z.object({
   difficulty: difficulty.optional(),
   question_type: questionType.optional(),
   programming_language: programmingLanguage.optional(),
+  choices: z.array(z.string().max(500)).max(12).optional(),
+  correct_answers: z.array(z.number().int().nonnegative()).max(12).optional(),
   topic: z.string().max(160).optional(),
   prompt: z.string().max(12000),
   answer: z.string().max(24000).optional(),

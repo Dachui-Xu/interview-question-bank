@@ -56,6 +56,7 @@ test('Postgres 隔离题库，限制 MCP 权限，事务审核草稿并检查版
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000200_recruitment_internship.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000300_question_formats.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261130000400_programming_language_required.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261203000000_interactive_choices.sql', import.meta.url), 'utf8'));
     const owner = 'e5a35756-b2b2-411f-b49b-98c3d00895fe';
     const other = '3c536022-c785-4735-8898-de26f38fd459';
     await db.query('insert into auth.users(id) values ($1), ($2)', [owner, other]);

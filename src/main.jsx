@@ -171,6 +171,35 @@ function QuestionDetails({ question, sharedSource }) {
   </div>;
 }
 
+function isChoiceQuestion(question) {
+  return ['single_choice', 'multiple_choice', 'true_false'].includes(question.question_type)
+    && (question.question_type === 'true_false' || question.choices?.length >= 2);
+}
+
+function QuestionAnswer({ question, value = [], onChange, disabled = false, reveal = false }) {
+  if (!isChoiceQuestion(question)) return <label>我的作答<textarea rows={4} disabled={disabled}
+    placeholder="在这里写下你的答案或解题思路" value={typeof value === 'string' ? value : ''}
+    onChange={event => onChange(event.target.value)} /></label>;
+
+  const options = question.question_type === 'true_false' ? ['正确', '错误'] : question.choices;
+  const selected = Array.isArray(value) ? value : [];
+  const correct = question.correct_answers ?? [];
+  return <fieldset className="choice-answer" disabled={disabled}>
+    <legend>{question.question_type === 'multiple_choice' ? '选择所有正确答案' : '选择一个答案'}</legend>
+    {options.map((option, index) => {
+      const checked = selected.includes(index);
+      const isCorrect = correct.includes(index);
+      const inputType = question.question_type === 'multiple_choice' ? 'checkbox' : 'radio';
+      return <label key={index} className={`choice-option ${reveal && isCorrect ? 'correct' : ''} ${reveal && checked && !isCorrect ? 'incorrect' : ''}`}>
+        <input type={inputType} name={`answer-${question.id || question.prompt}`} checked={checked}
+          onChange={() => onChange(inputType === 'radio' ? [index] : checked ? selected.filter(item => item !== index) : [...selected, index])} />
+        <span>{String.fromCharCode(65 + index)}. {option}</span>
+        {reveal && isCorrect && <Check size={16} />}
+      </label>;
+    })}
+  </fieldset>;
+}
+
 function Empty({ title, detail, action }) {
   return <section className="empty"><span className="tile-icon"><BookOpen size={23} /></span>
     <h3>{title}</h3><p>{detail}</p>{action}</section>;
@@ -189,18 +218,22 @@ function Practice({ rows, busy, onMark, sharedSource }) {
 
 function PracticeCard({ row, index, total, move, busy, onMark, sharedSource }) {
   const [revealed, setRevealed] = useState(false);
+  const [selected, setSelected] = useState([]);
+  const choiceQuestion = isChoiceQuestion(row.content);
   return <article className="practice-card card">
     <div className="practice-progress"><span>第 {index + 1} 题</span><span>{index + 1} / {total}</span></div>
     <progress aria-label="当前练习位置" value={index + 1} max={total} />
     <Metadata question={row.content} mastery={row.mastery} />
     <MarkdownText className="question-prompt practice-prompt">{row.content.prompt}</MarkdownText>
+    {choiceQuestion && <QuestionAnswer question={{ ...row.content, id: row.id }} value={selected} onChange={setSelected} disabled={revealed} reveal={revealed} />}
     {revealed
       ? <><QuestionDetails question={row.content} sharedSource={sharedSource} /><div className="mark-row" aria-label="掌握状态">
         {Object.entries(masteryLabels).map(([value, label]) =>
           <button key={value} className={`button secondary ${row.mastery === value ? 'selected' : ''}`}
             aria-pressed={row.mastery === value} disabled={busy} onClick={() => onMark(row, value)}>{label}</button>)}
       </div></>
-      : <button className="button primary" onClick={() => setRevealed(true)}><Eye size={17} />显示答案</button>}
+      : choiceQuestion ? <button className="button primary" disabled={!selected.length} onClick={() => setRevealed(true)}><Eye size={17} />核对答案</button>
+        : <button className="button primary" onClick={() => setRevealed(true)}><Eye size={17} />显示答案</button>}
     <div className="practice-nav">
       <button className="button secondary" disabled={index === 0} onClick={() => move(-1)}><ArrowLeft size={16} />上一题</button>
       <button className="button secondary" disabled={index + 1 === total} onClick={() => move(1)}>下一题<ArrowRight size={16} /></button>
@@ -212,7 +245,7 @@ function Exam({ rows, sharedSource }) {
   const [paper] = useState(rows);
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
-  const answered = Object.values(answers).filter(value => value.trim()).length;
+  const answered = Object.values(answers).filter(value => Array.isArray(value) ? value.length > 0 : Boolean(value?.trim())).length;
   return <>
     <div className="section-line">
       <h2>{submitted ? '对照答案' : '主题考试'} <small>已作答 {answered} / {paper.length}</small></h2>
@@ -221,11 +254,9 @@ function Exam({ rows, sharedSource }) {
     <div className="card-list">{paper.map((row, index) => <article className="card question-card" key={row.id}>
       <span className="eyebrow">第 {index + 1} 题</span>
       <MarkdownText className="question-prompt">{row.content.prompt}</MarkdownText>
-      {submitted ? <>
-        <div className="exam-response"><h4>我的作答</h4><MarkdownText>{answers[row.id] || '未作答'}</MarkdownText></div>
-        <QuestionDetails question={row.content} sharedSource={sharedSource} />
-      </> : <label>我的作答<textarea rows={4} placeholder="在这里写下你的答案或解题思路"
-        value={answers[row.id] ?? ''} onChange={event => setAnswers(current => ({ ...current, [row.id]: event.target.value }))} /></label>}
+      <QuestionAnswer question={{ ...row.content, id: row.id }} value={answers[row.id] ?? []} disabled={submitted} reveal={submitted}
+        onChange={value => setAnswers(current => ({ ...current, [row.id]: value }))} />
+      {submitted && <QuestionDetails question={row.content} sharedSource={sharedSource} />}
     </article>)}</div>
     {!submitted && <div className="exam-submit">
       <p className="muted">作答保留在本次考试，交卷后统一查看参考答案。</p>
@@ -256,10 +287,22 @@ function QuestionFields({ entry, update, staged, pending }) {
       tagInput: '',
     });
   }
+  function updateChoice(index, value) {
+    update({ content: { ...content, choices: (content.choices ?? []).map((choice, i) => i === index ? value : choice) } });
+  }
+  function setCorrect(index, checked) {
+    const selected = content.correct_answers ?? [];
+    const correct_answers = content.question_type === 'single_choice' || content.question_type === 'true_false'
+      ? checked ? [index] : []
+      : checked ? [...selected, index] : selected.filter(item => item !== index);
+    update({ content: { ...content, correct_answers } });
+  }
   return <>
     <label>题目类型<select value={content.question_type || 'unspecified'} onChange={event => {
       const question_type = event.target.value;
-      update({ content: { ...content, question_type, programming_language: question_type === 'programming' ? 'c' : 'unspecified' } });
+      update({ content: { ...content, question_type, programming_language: question_type === 'programming' ? 'c' : 'unspecified',
+        choices: question_type === 'true_false' ? ['正确', '错误'] : ['single_choice', 'multiple_choice'].includes(question_type) ? (content.choices?.length ? content.choices : ['', '']) : [],
+        correct_answers: question_type === 'true_false' ? (content.correct_answers?.length ? content.correct_answers : [0]) : [] } });
     }}>
       {Object.entries(questionTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
@@ -267,11 +310,34 @@ function QuestionFields({ entry, update, staged, pending }) {
       onChange={event => update({ content: { ...content, programming_language: event.target.value } })}>
       {Object.entries(programmingLanguageLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>}
+    {['single_choice', 'multiple_choice'].includes(content.question_type) && <div className="choice-editor">
+      <div className="choice-editor-head"><strong>选项</strong><span>{content.question_type === 'single_choice' ? '标记一个正确选项' : '标记所有正确选项'}</span></div>
+      {(content.choices ?? []).map((choice, index) => <div className="choice-edit-row" key={index}>
+        <input type={content.question_type === 'single_choice' ? 'radio' : 'checkbox'} name={`correct-${id}`}
+          aria-label={`选项 ${String.fromCharCode(65 + index)} 为正确答案`} checked={(content.correct_answers ?? []).includes(index)}
+          onChange={event => setCorrect(index, event.target.checked)} />
+        <span>{String.fromCharCode(65 + index)}.</span>
+        <input value={choice} maxLength={500} placeholder={`输入选项 ${String.fromCharCode(65 + index)}`}
+          onChange={event => updateChoice(index, event.target.value)} />
+        <button type="button" className="icon-button" disabled={(content.choices ?? []).length <= 2 || pending}
+          aria-label={`删除选项 ${String.fromCharCode(65 + index)}`} onClick={() => update({ content: { ...content,
+            choices: content.choices.filter((_, i) => i !== index),
+            correct_answers: (content.correct_answers ?? []).filter(item => item !== index).map(item => item > index ? item - 1 : item),
+          } })}><X size={15} /></button>
+      </div>)}
+      <button type="button" className="button secondary" disabled={pending || (content.choices ?? []).length >= 12}
+        onClick={() => update({ content: { ...content, choices: [...(content.choices ?? []), ''] } })}><Plus size={15} />添加选项</button>
+    </div>}
+    {content.question_type === 'true_false' && <fieldset className="truth-editor"><legend>正确答案</legend>
+      {['正确', '错误'].map((option, index) => <label key={option}><input type="radio" name={`truth-${id}`}
+        checked={(content.correct_answers ?? []).includes(index)} onChange={() => update({ content: { ...content, correct_answers: [index] } })} />{option}</label>)}
+    </fieldset>}
     <label>难度<select value={content.difficulty || 'unspecified'} onChange={event => update({ content: { ...content, difficulty: event.target.value } })}>
       {Object.entries(difficultyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
     <MarkdownField {...markdownField('prompt', 3, '用 Markdown 写题干，或将图片拖到这里', true)} />
-    <MarkdownField {...markdownField('answer', 4, '填写参考答案或解题思路')} />
+    <MarkdownField {...markdownField('answer', 4, ['single_choice', 'multiple_choice', 'true_false'].includes(content.question_type)
+      ? '填写答案解析（可选）' : '填写参考答案或解题思路')} />
     <div className="tag-editor">
       <label htmlFor={tagInputId}>知识点</label>
       <div className="tag-input"><input id={tagInputId} value={tagInput} list="knowledge-tags" placeholder="输入标签，按回车添加"
@@ -290,7 +356,10 @@ function QuestionEditor({ initial, draft, multiple, companies, tags, topics, own
     const { topic, category, company, recruitment } = initial;
     return { topic, category, company, recruitment };
   });
-  const [entries, setEntries] = useState([{ id: 0, content: { ...initial, difficulty: initial.difficulty || 'unspecified' }, tagInput: '' }]);
+  const [entries, setEntries] = useState([{ id: 0, content: {
+    ...initial, difficulty: initial.difficulty || 'unspecified', choices: initial.choices ?? (initial.question_type === 'true_false' ? ['正确', '错误'] : []),
+    correct_answers: initial.correct_answers ?? (initial.question_type === 'true_false' ? [0] : []),
+  }, tagInput: '' }]);
   const [source, setSource] = useState(initial.source);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');

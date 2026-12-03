@@ -57,4 +57,4 @@ codex mcp list
 
 题库页和主题页均可导出 Markdown。题干、答案和补充说明保留原始 Markdown。题目含上传图片时，下载的 ZIP 内含 Markdown 文件及 `question-images` 目录。解压后打开 Markdown 即可查看图片。外链图片保留原链接。
 
-草稿页可以导入 [示例文件](examples/questions.v1.json) 同格式的 JSON 数据，导入的记录作为待审核新题出现。类别用 `written` 或 `interview`，招聘类型用 `campus`、`experienced`、`internship` 或 `unspecified`，难度用 `easy`、`medium`、`hard` 或 `unspecified`；省略难度时默认为未标注。题目类型支持 `single_choice`、`multiple_choice`、`true_false` 和 `programming`；编程题的 `programming_language` 用 `c` 或 `cpp`。主题留空时，题目按单题展示。文件有格式错误时，导入会在写入前指出具体题号。
+草稿页可以导入 [示例文件](examples/questions.v1.json) 同格式的 JSON 数据，导入的记录作为待审核新题出现。类别用 `written` 或 `interview`，招聘类型用 `campus`、`experienced`、`internship` 或 `unspecified`，难度用 `easy`、`medium`、`hard` 或 `unspecified`；省略难度时默认为未标注。题目类型支持 `single_choice`、`multiple_choice`、`true_false` 和 `programming`；选择题用 `choices` 填选项文字、用从 0 开始的 `correct_answers` 填正确项序号，判断题 0 表示正确、1 表示错误。编程题的 `programming_language` 用 `c` 或 `cpp`。主题留空时，题目按单题展示。文件有格式错误时，导入会在写入前指出具体题号。

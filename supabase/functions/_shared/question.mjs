@@ -58,6 +58,33 @@ export function normalizeQuestion(input) {
   content.question_type = questionType;
   content.programming_language = programmingLanguage;
 
+  const choices = questionType === 'true_false' ? ['正确', '错误'] : input.choices ?? [];
+  if (!Array.isArray(choices) || choices.some(choice => typeof choice !== 'string' || !choice.trim() || choice.length > 500)) {
+    throw new Error('选项内容不能为空且不超过 500 字符');
+  }
+  const correctAnswers = input.correct_answers ?? [];
+  if (!Array.isArray(correctAnswers) || correctAnswers.some(index => !Number.isInteger(index) || index < 0)) {
+    throw new Error('正确选项格式无效');
+  }
+  if (questionType === 'single_choice' || questionType === 'multiple_choice') {
+    if ((choices.length || correctAnswers.length) && (choices.length < 2 || choices.length > 12)) {
+      throw new Error('选择题需要 2 到 12 个选项');
+    }
+    if (choices.length && (new Set(correctAnswers).size !== correctAnswers.length
+      || correctAnswers.some(index => index >= choices.length)
+      || (questionType === 'single_choice' ? correctAnswers.length !== 1 : correctAnswers.length < 1))) {
+      throw new Error(questionType === 'single_choice' ? '单选题请选择一个正确选项' : '多选题至少选择一个正确选项');
+    }
+  } else if (questionType === 'true_false') {
+    if (correctAnswers.length !== 1 || ![0, 1].includes(correctAnswers[0])) {
+      throw new Error('判断题请选择正确或错误');
+    }
+  } else if (choices.length || correctAnswers.length) {
+    throw new Error('只有选择题可以设置选项');
+  }
+  content.choices = choices.map(choice => choice.trim());
+  content.correct_answers = correctAnswers;
+
   for (const [field, { label, max }] of Object.entries(textFields)) {
     const value = input[field] ?? '';
     if (typeof value !== 'string') throw new Error(`${label}应为文字`);
